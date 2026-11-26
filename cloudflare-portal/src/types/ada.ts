@@ -5,12 +5,15 @@ export type AdaView =
   | 'trips'
   | 'incidents'
   | 'mutual-aid'
+  | 'meetings'
   | 'deleted-members'
   | 'payments'
+  | 'dues-matrix'
   | 'overdue'
   | 'penalties'
   | 'ledger'
   | 'reports'
+  | 'audit-log'
   | 'how-to-use'
   | 'settings';
 
@@ -83,6 +86,7 @@ export interface AdaMember {
   employer: string;
   location: string;
   joinDate: string;
+  joinTime?: string;
   status: MemberStatus;
   emergencyContactName: string;
   emergencyContactPhone: string;
@@ -123,6 +127,10 @@ export interface AdaPayment {
   amount: number;
   method: PaymentMethod;
   date: string;
+  time?: string;
+  coveredMonths?: string[];
+  coveredMonthsEc?: string[];
+  coveredCalendar?: 'gregorian' | 'ethiopian';
   reviewerRole: string;
   status: PaymentApprovalStatus;
   confirmationMessage?: string;
@@ -141,8 +149,10 @@ export interface AdaPenalty {
   isCustom: boolean;
   amount: number;
   date: string;
+  time?: string;
   status: PenaltyStatus;
   paidDate?: string;
+  paidTime?: string;
   recordedBy: string;
   note?: string;
   createdAt: string;
@@ -156,6 +166,7 @@ export interface AdaExpense {
   amount: number;
   method: PaymentMethod;
   date: string;
+  time?: string;
   description: string;
   recordedBy: string;
   createdAt: string;
@@ -172,7 +183,9 @@ export interface AdaTrip {
   cargoDescription: string;
   tonnage: number;
   dispatchDate: string;
+  dispatchTime?: string;
   completedDate?: string;
+  completedTime?: string;
   status: TripStatus;
   notes?: string;
   recordedBy: string;
@@ -191,8 +204,10 @@ export interface AdaMutualAidPayout {
   amount: number;
   method: PaymentMethod;
   date: string;
+  time?: string;
   status: MutualAidStatus;
   paidDate?: string;
+  paidTime?: string;
   description: string;
   recordedBy: string;
   createdAt: string;
@@ -214,12 +229,105 @@ export interface AdaIncidentAdvance {
   kind: IncidentAdvanceKind;
   amount: number;
   date: string;
+  time?: string;
   locationOrCorridor: string;
   description: string;
   status: IncidentAdvanceStatus;
   settledDate?: string;
+  settledTime?: string;
   recordedBy: string;
   createdAt: string;
+}
+
+export type MeetingType =
+  | 'General Assembly'
+  | 'Committee Meeting'
+  | 'Emergency Meeting'
+  | 'Safety & Route Briefing'
+  | 'Financial Review'
+  | 'Disciplinary Hearing';
+export type MeetingStatus = 'Scheduled' | 'Completed' | 'Cancelled';
+export type AttendanceStatus = 'Present' | 'Excused' | 'Absent';
+
+export interface MeetingAgendaItem {
+  id: string;
+  topic: string;
+  presenter?: string;
+  discussionNotes: string;
+  decision?: string;
+}
+
+export interface MeetingActionItem {
+  id: string;
+  task: string;
+  assignedTo: string;
+  dueDate?: string;
+  done: boolean;
+}
+
+export interface MeetingAttendee {
+  memberId: string;
+  status: AttendanceStatus;
+  note?: string;
+}
+
+export interface AdaMeeting {
+  id: string;
+  refCode: string;
+  title: string;
+  meetingType: MeetingType;
+  date: string;
+  time?: string;
+  location: string;
+  chairperson: string;
+  status: MeetingStatus;
+  summary: string;
+  agendaItems: MeetingAgendaItem[];
+  decisions: string[];
+  actionItems: MeetingActionItem[];
+  attendees: MeetingAttendee[];
+  attachmentDataUrls?: string[];
+  recordedBy: string;
+  createdAt: string;
+}
+
+export type AuditAction =
+  | 'Create'
+  | 'Update'
+  | 'Approve'
+  | 'Reject'
+  | 'Mark Paid'
+  | 'Complete'
+  | 'Settle'
+  | 'Archive'
+  | 'Restore'
+  | 'Bulk Import'
+  | 'Reset PIN'
+  | 'Settings'
+  | 'Backup Restore';
+
+export type AuditEntityType =
+  | 'Member'
+  | 'Payment'
+  | 'Penalty'
+  | 'Expense'
+  | 'Trip'
+  | 'Mutual Aid'
+  | 'Incident'
+  | 'Meeting'
+  | 'Settings';
+
+export interface AdaAuditLogEntry {
+  id: string;
+  timestamp: string;
+  date: string;
+  time: string;
+  actor: string;
+  action: AuditAction;
+  entityType: AuditEntityType;
+  entityId: string;
+  summary: string;
+  details?: string;
 }
 
 export interface CategoryConfig {
@@ -273,6 +381,8 @@ export type SyncQueueEntity =
   | 'trips'
   | 'mutualAid'
   | 'incidents'
+  | 'meetings'
+  | 'auditLogs'
   | 'settings'
   | 'resetPin';
 
@@ -288,7 +398,8 @@ export interface AdaFullBackup {
   schemaVersion: number;
   exportedAt: string;
   app: 'ADA-System';
-  settings: AdaSettings;
+  preserveSettings?: boolean;
+  settings?: AdaSettings;
   members: AdaMember[];
   payments: AdaPayment[];
   penalties: AdaPenalty[];
@@ -296,4 +407,6 @@ export interface AdaFullBackup {
   trips?: AdaTrip[];
   mutualAid?: AdaMutualAidPayout[];
   incidents?: AdaIncidentAdvance[];
+  meetings?: AdaMeeting[];
+  auditLogs?: AdaAuditLogEntry[];
 }

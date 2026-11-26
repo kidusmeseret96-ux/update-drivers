@@ -12,6 +12,7 @@ import {
   type OfficialInvoiceData,
   PaymentReceiptModal,
 } from '../../components/PaymentReceiptModal';
+import {SearchableMemberSelect} from '../../components/SearchableMemberSelect';
 import {StatusText} from '../../components/StatusText';
 import {VehiclePlateBadge} from '../../components/VehiclePlateBadge';
 import {translate} from '../../i18n/translations';
@@ -385,21 +386,15 @@ export const AdaIncidentsView: React.FC<AdaIncidentsViewProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                {translate(lang, 'member')}
-              </label>
-              <select
+              <SearchableMemberSelect
+                members={members}
+                activeOnly
                 required
-                value={memberId}
-                onChange={(e) => setMemberId(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-              >
-                {activeMembers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.memberId} · {m.fullName} ({m.vehiclePlate || translate(lang, 'noPlate')})
-                  </option>
-                ))}
-              </select>
+                selectedMemberId={memberId}
+                onSelect={(id) => setMemberId(id)}
+                language={lang}
+                label={translate(lang, 'member')}
+              />
             </div>
 
             <div>

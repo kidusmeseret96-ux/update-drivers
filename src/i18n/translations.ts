@@ -556,9 +556,6 @@ const EN_DICT = {
   statusOpen: 'Open',
   statusSettled: 'Settled',
   statusScheduled: 'Scheduled',
-  statusCompleted: 'Completed',
-  statusCancelled: 'Cancelled',
-  statusDispatched: 'Dispatched',
   statusPresent: 'Present',
   statusExcused: 'Excused',
   statusAbsent: 'Absent',
@@ -878,10 +875,15 @@ const EN_DICT = {
   incidentLocPlaceholder: 'e.g. Awash Mille Checkpoint Km 42',
   insuranceProviderPlaceholder: 'e.g. Ethiopian Insurance Corp.',
   insurancePolicyPlaceholder: 'e.g. EIC-CV-2026-0842',
+  kindBreakdown: 'Breakdown',
+  kindCargoIncident: 'Cargo Incident',
+  kindFuelAdvance: 'Fuel Advance',
+  kindTollAdvance: 'Toll Advance',
+  kindRoadsideRepair: 'Roadside Repair',
 } as const;
 
 export type TranslationKey = keyof typeof EN_DICT;
-type TranslationDict = Record<TranslationKey, string>;
+type TranslationDict = Record<string, string>;
 
 const DICT: Record<LanguageCode, TranslationDict> = {
   en: EN_DICT,
@@ -1399,10 +1401,6 @@ const DICT: Record<LanguageCode, TranslationDict> = {
     // Domain Statuses, Categories & Enums
     statusOpen: 'ክፍት',
     statusSettled: 'ተወራርዷል',
-    statusScheduled: 'ቀጠሮ ተይዟል',
-    statusCompleted: 'ተጠናቋል',
-    statusCancelled: 'ተሰርዟል',
-    statusDispatched: 'በጉዞ ላይ',
     statusPresent: 'ተገኝቷል',
     statusExcused: 'በፈቃድ የቀረ',
     statusAbsent: 'የቀረ',
@@ -2239,10 +2237,6 @@ const DICT: Record<LanguageCode, TranslationDict> = {
     // Domain Statuses, Categories & Enums
     statusOpen: 'Banaa',
     statusSettled: 'Cufameera',
-    statusScheduled: 'Karoorfameera',
-    statusCompleted: 'Xumurameera',
-    statusCancelled: 'Haqameera',
-    statusDispatched: 'Imala Irra',
     statusPresent: 'Argamte/Argama',
     statusExcused: 'Hayyamaan Hafe',
     statusAbsent: 'Hafe',
@@ -3078,10 +3072,6 @@ const DICT: Record<LanguageCode, TranslationDict> = {
     // Domain Statuses, Categories & Enums
     statusOpen: 'ክፉት',
     statusSettled: 'ተወራሪዱ',
-    statusScheduled: 'ቀጸራ ተታሒዙ',
-    statusCompleted: 'ተዛዚሙ',
-    statusCancelled: 'ተሰሪዙ',
-    statusDispatched: 'ኣብ ጉዕዞ',
     statusPresent: 'ተረኺቡ',
     statusExcused: 'ብፍቓድ ዝተረፈ',
     statusAbsent: 'ዝተረፈ',
@@ -3923,10 +3913,6 @@ const DICT: Record<LanguageCode, TranslationDict> = {
     // Domain Statuses, Categories & Enums
     statusOpen: 'Furan',
     statusSettled: 'La Xaliyay',
-    statusScheduled: 'Qorshaysan',
-    statusCompleted: 'Dhammaystiran',
-    statusCancelled: 'La Joojiyay',
-    statusDispatched: 'Safar Ku Jira',
     statusPresent: 'Jooga',
     statusExcused: 'Fasax Leh',
     statusAbsent: 'Maqan',
@@ -4761,10 +4747,6 @@ const DICT: Record<LanguageCode, TranslationDict> = {
     // Domain Statuses, Categories & Enums
     statusOpen: 'Fakkiima',
     statusSettled: 'Alfe',
-    statusScheduled: 'Madaara',
-    statusCompleted: 'Gabaakale',
-    statusCancelled: 'Bayte',
-    statusDispatched: 'Gexol',
     statusPresent: 'Yan',
     statusExcused: 'Idini',
     statusAbsent: 'Wayte',

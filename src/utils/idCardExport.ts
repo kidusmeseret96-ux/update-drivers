@@ -9,7 +9,7 @@ import {buildBarcodeBars} from './adaCalculations';
 import {formatEthiopianDate} from './ethiopianCalendar';
 import {formatDate} from './formatters';
 
-export const ASSOCIATION_LOGO_PATH = '/assets/aistudio/apple-touch-icon_e3bb6b8a.png';
+export const ASSOCIATION_LOGO_PATH = '/assets/aistudio/adama_drivers_emblem.png';
 export const ASSOCIATION_AMHARIC_TITLE = 'አዳማ የከባድ መኪና ሹፌሮች መረዳጃ ዕድር';
 export const ASSOCIATION_ENGLISH_TITLE = 'ADAMA HEAVY TRUCK DRIVERS EDIR';
 

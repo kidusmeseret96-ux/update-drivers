@@ -19,12 +19,13 @@ import {
 import {ModalShell} from '../../components/ModalShell';
 import {OccurredAtPicker} from '../../components/OccurredAtPicker';
 import {StatusText} from '../../components/StatusText';
-import {translate} from '../../i18n/translations';
+import {LANGUAGE_OPTIONS, translate, translateMeetingType} from '../../i18n/translations';
 import type {
   AdaMeeting,
   AdaMember,
   AdaSettings,
   AttendanceStatus,
+  LanguageCode,
   MeetingActionItem,
   MeetingAgendaItem,
   MeetingAttendee,
@@ -32,6 +33,10 @@ import type {
   MeetingType,
 } from '../../types/ada';
 import {formatEthiopianDate} from '../../utils/ethiopianCalendar';
+import {
+  downloadGroupAttendanceSheetHtml,
+  downloadGroupMinutesHtml,
+} from '../../utils/documentExports';
 import {
   compareDateAndTimeDesc,
   compressImageToDataUrl,
@@ -105,6 +110,47 @@ export const AdaMeetingsView: React.FC<AdaMeetingsViewProps> = ({
   const [showEditorModal, setShowEditorModal] = useState(false);
   const [editingMeeting, setEditingMeeting] = useState<AdaMeeting | null>(null);
   const [viewingMeeting, setViewingMeeting] = useState<AdaMeeting | null>(null);
+  const [showPrintSheetModal, setShowPrintSheetModal] = useState(false);
+  const [sheetMode, setSheetMode] = useState<'blank' | 'existing'>('blank');
+  const [sheetSelectedId, setSheetSelectedId] = useState('');
+  const [sheetMemberScope, setSheetMemberScope] = useState<'active' | 'all'>('active');
+  const [sheetExtraRows, setSheetExtraRows] = useState<number>(5);
+  const [sheetPrintLang, setSheetPrintLang] = useState<LanguageCode>(
+    settings.defaultPrintLanguage ?? settings.language
+  );
+  const [sheetTitle, setSheetTitle] = useState('Monthly Association General Meeting & Safety Briefing');
+  const [sheetMeetingType, setSheetMeetingType] = useState<string>('General Assembly');
+  const [sheetDate, setSheetDate] = useState(todayIsoDate());
+  const [sheetTime, setSheetTime] = useState('10:00');
+  const [sheetLocation, setSheetLocation] = useState('Adama Main Edir Hall');
+  const [sheetChairperson, setSheetChairperson] = useState(settings.currentUserName || '');
+  const [sheetAgendaTopics, setSheetAgendaTopics] = useState(
+    'Monthly dues reconciliation & arrears review\nDjibouti corridor road safety & weighbridge compliance\nEdir mutual aid fund updates & emergency support'
+  );
+  const [sheetNotes, setSheetNotes] = useState('');
+
+  React.useEffect(() => {
+    if (sheetMode === 'existing' && sheetSelectedId) {
+      const mtg = meetings.find((m) => m.id === sheetSelectedId);
+      if (mtg) {
+        setSheetTitle(mtg.title);
+        setSheetMeetingType(mtg.meetingType);
+        setSheetDate(mtg.date);
+        setSheetTime(mtg.time || '10:00');
+        setSheetLocation(mtg.location);
+        setSheetChairperson(mtg.chairperson);
+        setSheetAgendaTopics(mtg.agendaItems.map((a) => a.topic).join('\n'));
+        setSheetNotes(mtg.summary || '');
+      }
+    }
+  }, [sheetMode, sheetSelectedId, meetings]);
+
+  const sheetListedMembers = useMemo(() => {
+    if (sheetMemberScope === 'active') {
+      return members.filter((m) => !m.deletedAt && m.status === 'Active');
+    }
+    return members.filter((m) => !m.deletedAt);
+  }, [members, sheetMemberScope]);
 
   // Editor State
   const [title, setTitle] = useState('');
@@ -220,7 +266,8 @@ export const AdaMeetingsView: React.FC<AdaMeetingsViewProps> = ({
       return (
         m.fullName.toLowerCase().includes(q) ||
         m.memberId.toLowerCase().includes(q) ||
-        m.vehiclePlate.toLowerCase().includes(q)
+        (m.vehiclePlate || '').toLowerCase().includes(q) ||
+        (m.phone || '').toLowerCase().includes(q)
       );
     });
   }, [activeMembers, attendeeMap, memberSearch, attendanceFilter]);
@@ -423,6 +470,14 @@ export const AdaMeetingsView: React.FC<AdaMeetingsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowPrintSheetModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#034EA2]/40 bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#0B2C5D] hover:bg-[#DBEAFE] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            {translate(lang, 'printSignInSheetBtn')}
+          </button>
           <button
             type="button"
             onClick={handleExportCsv}
@@ -1355,6 +1410,257 @@ export const AdaMeetingsView: React.FC<AdaMeetingsViewProps> = ({
                 </div>
               </div>
             )}
+
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  const m = viewingMeeting;
+                  setViewingMeeting(null);
+                  downloadGroupMinutesHtml(m, members, settings, lang);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <Download className="h-3.5 w-3.5 text-[#034EA2]" />
+                {translate(lang, 'downloadMinutesHtmlBtn')}
+              </button>
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
+      {/* Printable Group Discussion & Sign-In Sheet Modal */}
+      {showPrintSheetModal && (
+        <ModalShell
+          isOpen={showPrintSheetModal}
+          title={translate(lang, 'printSheetModalTitle')}
+          subtitle={translate(lang, 'printSheetModalSubtitle')}
+          onClose={() => setShowPrintSheetModal(false)}
+          closeLabel={translate(lang, 'close')}
+          maxWidthClass="max-w-4xl"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+                  {translate(lang, 'sheetModeLabel')}
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSheetMode('blank')}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                      sheetMode === 'blank'
+                        ? 'border-[#0B2C5D] bg-[#0B2C5D] text-white dark:border-sky-500 dark:bg-[#034EA2]'
+                        : 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                    }`}
+                  >
+                    {translate(lang, 'sheetModeBlank')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSheetMode('existing')}
+                    className={`flex-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                      sheetMode === 'existing'
+                        ? 'border-[#0B2C5D] bg-[#0B2C5D] text-white dark:border-sky-500 dark:bg-[#034EA2]'
+                        : 'border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
+                    }`}
+                  >
+                    {translate(lang, 'sheetModeExisting')}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+                  {translate(lang, 'printLangLabel')}
+                </label>
+                <select
+                  value={sheetPrintLang}
+                  onChange={(e) => setSheetPrintLang(e.target.value as LanguageCode)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeLabel} ({opt.label})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {sheetMode === 'existing' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {translate(lang, 'selectSavedDiscussionLabel')}
+                </label>
+                <select
+                  value={sheetSelectedId}
+                  onChange={(e) => setSheetSelectedId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  <option value="">— Select saved discussion —</option>
+                  {meetings.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.refCode} · {m.title} ({formatDate(m.date)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {translate(lang, 'memberScopeLabel')}
+                </label>
+                <select
+                  value={sheetMemberScope}
+                  onChange={(e) => setSheetMemberScope(e.target.value as 'active' | 'all')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  <option value="active">{translate(lang, 'scopeActiveOnly')}</option>
+                  <option value="all">{translate(lang, 'scopeAllDirectory')}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {translate(lang, 'extraBlankRowsLabel')}
+                </label>
+                <select
+                  value={sheetExtraRows}
+                  onChange={(e) => setSheetExtraRows(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  <option value={0}>0 rows</option>
+                  <option value={5}>5 rows</option>
+                  <option value={10}>10 rows</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'meetingTitleLabel')}
+                </label>
+                <input
+                  type="text"
+                  value={sheetTitle}
+                  onChange={(e) => setSheetTitle(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'meetingTypeLabel')}
+                </label>
+                <select
+                  value={sheetMeetingType}
+                  onChange={(e) => setSheetMeetingType(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                >
+                  {MEETING_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {translateMeetingType(sheetPrintLang, t)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'chairpersonLabel')}
+                </label>
+                <input
+                  type="text"
+                  value={sheetChairperson}
+                  onChange={(e) => setSheetChairperson(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'venueLocationLabel')}
+                </label>
+                <input
+                  type="text"
+                  value={sheetLocation}
+                  onChange={(e) => setSheetLocation(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'date')} &amp; Time
+                </label>
+                <div className="flex gap-2 mt-1">
+                  <input
+                    type="date"
+                    value={sheetDate}
+                    onChange={(e) => setSheetDate(e.target.value)}
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                  <input
+                    type="time"
+                    value={sheetTime}
+                    onChange={(e) => setSheetTime(e.target.value)}
+                    className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {translate(lang, 'agendaTopicsInputLabel')}
+                </label>
+                <textarea
+                  rows={3}
+                  value={sheetAgendaTopics}
+                  onChange={(e) => setSheetAgendaTopics(e.target.value)}
+                  placeholder="Monthly dues review&#10;Djibouti corridor safety procedures"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+              <span className="text-slate-500 font-medium">
+                {sheetListedMembers.length} member(s) listed + {sheetExtraRows} walk-in rows
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPrintSheetModal(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {translate(lang, 'close')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadGroupAttendanceSheetHtml({
+                      refCode: sheetMode === 'existing' ? meetings.find((m) => m.id === sheetSelectedId)?.refCode : undefined,
+                      title: sheetTitle || 'Group Discussion & Sign-In Sheet',
+                      meetingType: sheetMeetingType,
+                      date: sheetDate,
+                      time: sheetTime,
+                      location: sheetLocation,
+                      chairperson: sheetChairperson,
+                      agendaTopics: sheetAgendaTopics.split('\n').map((s) => s.trim()).filter(Boolean),
+                      notes: sheetNotes,
+                      members: sheetListedMembers,
+                      extraBlankRows: sheetExtraRows,
+                      settings,
+                      printLang: sheetPrintLang,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B2C5D] px-5 py-2 font-semibold text-white hover:bg-[#034EA2] dark:bg-[#034EA2]"
+                >
+                  <Printer className="h-4 w-4 text-amber-300" />
+                  {translate(lang, 'printSheetBtn')}
+                </button>
+              </div>
+            </div>
           </div>
         </ModalShell>
       )}
